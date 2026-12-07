@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Afinador de violín</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, precise practice tool for a student
+   IDEA: the violin itself — varnished top for the dial, ebony fingerboard for the strings
+   PICTURE: a large needle dial on the varnish field; four playable strings on ebony
+   COLOUR and TYPE: varnish red-brown, ebony, rosin gold accent; Sora throughout
+   LAYOUT: one column — dial first, then modes, then strings, then tips */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120e0c);--ink:light-dark(#1b1714,#f3e9e1);--mut:light-dark(#6b5f57,#b5a69b);--var:light-dark(#7a2a12,#4a1a0b);--vi:#fbeee2;--eb:#1b1714;--gold:#f0b429;--line:light-dark(#e7dfd8,#2c2420);--btn:light-dark(#f4eee9,#221b17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Sora,system-ui,sans-serif;overflow-x:clip}
+button,label.bt{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:20px max(5vw,16px) 16px}
+h1{font-size:clamp(26px,6vw,34px);line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+.cal{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:14px}
+.cal b{color:var(--ink);font-weight:600;white-space:nowrap;min-width:5.6em;text-align:center}
+.sq{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--btn);color:var(--ink);font-size:20px}
+.dial{background:var(--var);color:var(--vi);padding:18px max(5vw,16px) 26px;text-align:center}
+.dial svg{display:block;width:100%;max-width:420px;margin:0 auto;height:auto;overflow:visible}
+#ticks line{stroke:currentColor;opacity:.7}
+.lbl{fill:currentColor;opacity:.75;font-size:11px;font-family:Sora,sans-serif}
+#nd{transform-box:view-box;transform-origin:150px 160px;transition:transform .18s ease-out}
+#nd line{stroke:var(--vi);stroke-width:3.5;stroke-linecap:round}
+#nd circle{fill:var(--vi)}
+.ok #nd line{stroke:var(--gold)}.ok #nd circle{fill:var(--gold)}
+.idle #nd{opacity:.35}
+#zone{stroke:var(--gold);stroke-width:7;fill:none;stroke-linecap:round;opacity:.55}
+.ok #zone{opacity:1}
+#note{font-size:clamp(60px,17vw,92px);font-weight:800;line-height:1;margin-top:-6px;letter-spacing:-.02em}
+#note sup{font-size:.32em;font-weight:600;opacity:.8;margin-left:2px}
+.ok #note{color:var(--gold)}
+#meta{font-size:15px;opacity:.85;margin-top:6px;font-variant-numeric:tabular-nums}
+#hint{font-size:17px;font-weight:600;margin-top:10px;min-height:1.6em;text-wrap:balance}
+.modes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:18px max(5vw,16px) 6px}
+.bt{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--btn);color:var(--ink);font-weight:600;text-align:center;line-height:1.2}
+.bt[aria-pressed=true]{background:var(--gold);color:#1b1714;border-color:var(--gold)}
+.bt svg{flex:none;width:20px;height:20px}
+.bt input{position:absolute;width:1px;height:1px;opacity:0}
+#msg{margin:8px max(5vw,16px) 0;padding:12px 14px;border-radius:12px;background:var(--btn);font-size:14px;color:var(--mut)}
+#msg.warn{color:var(--ink);border-left:4px solid var(--gold)}
+#msg:empty{display:none}
+h2{font-size:20px;margin:26px max(5vw,16px) 4px;font-weight:800}
+.sub{margin:0 max(5vw,16px) 12px;color:var(--mut);font-size:14px}
+.board{background:var(--eb);color:#f3e9e1;margin:0 max(5vw,16px);border-radius:18px;padding:6px 0;box-shadow:inset 0 0 0 1px #000,0 10px 24px -14px #000}
+.str{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"lab play" "wire wire";gap:8px 12px;width:100%;padding:14px 18px;background:none;border:0;color:inherit;text-align:left;border-radius:14px}
+.str+.str{border-top:1px solid #2e2622}
+.lab{grid-area:lab}.lab b{font-size:20px;font-weight:800;margin-right:6px}.lab small{color:#b5a69b;font-size:13px;white-space:nowrap}
+.play{grid-area:play;align-self:center;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid #4a3f39;white-space:nowrap}
+.wire{grid-area:wire;display:block;border-radius:4px;background:linear-gradient(#e9e4df,#8f8781);box-shadow:0 2px 2px #000}
+.str[aria-pressed=true] .wire{background:linear-gradient(#ffe39a,var(--gold));animation:vib .05s linear infinite alternate}
+.str[aria-pressed=true] .play{background:var(--gold);color:#1b1714;border-color:var(--gold)}
+.str.near .lab b{color:var(--gold)}
+@keyframes vib{to{transform:translateY(1.5px)}}
+@media(prefers-reduced-motion:reduce){.str[aria-pressed=true] .wire{animation:none}#nd{transition:none}}
+.tips{margin:22px max(5vw,16px) 36px;border-top:1px solid var(--line);padding-top:6px}
+.tips summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
+.tips li{margin:6px 0;color:var(--mut)}
+.tips li b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <h1>Afinador de violín</h1>
+  <div class="cal" aria-label="Calibración">
+    <button class="sq" id="aminus" aria-label="Bajar calibración">−</button>
+    <b id="a4">La = 440 Hz</b>
+    <button class="sq" id="aplus" aria-label="Subir calibración">+</button>
+  </div>
+</header>
+
+<section class="dial idle" id="dial" aria-live="polite">
+  <svg viewBox="0 0 300 172" role="img" aria-label="Indicador de afinación en cents">
+    <path id="zone"/>
+    <g id="ticks"></g>
+    <text class="lbl" x="34" y="104" text-anchor="middle">−50</text>
+    <text class="lbl" x="150" y="22" text-anchor="middle">0</text>
+    <text class="lbl" x="266" y="104" text-anchor="middle">+50</text>
+    <text class="lbl" x="60" y="162" text-anchor="middle">grave</text>
+    <text class="lbl" x="240" y="162" text-anchor="middle">aguda</text>
+    <g id="nd"><line x1="150" y1="160" x2="150" y2="42"/><circle cx="150" cy="160" r="8"/></g>
+  </svg>
+  <div id="note">—</div>
+  <div id="meta">Toca una cuerda al aire</div>
+  <div id="hint"></div>
+</section>
+
+<div class="modes">
+  <button class="bt" id="live" aria-pressed="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    <span id="liveTxt">Micrófono en vivo</span>
+  </button>
+  <label class="bt">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>
+    Grabar una nota
+    <input type="file" id="rec" accept="audio/*" capture>
+  </label>
+</div>
+<div id="msg" role="status"></div>
+
+<h2>Tono de referencia</h2>
+<p class="sub">Toca una cuerda para escucharla y afina de oído hasta que suenen igual.</p>
+<div class="board" id="board"></div>
+
+<details class="tips">
+  <summary>Consejos para afinar</summary>
+  <ul>
+    <li><b>Empieza por el La</b> (2ª cuerda), luego Re, Sol y por último Mi.</li>
+    <li><b>Ajustes pequeños</b> (menos de unos 25 cents): usa el afinador fino del cordal. Ajustes grandes: la clavija, girando poco y empujándola hacia adentro.</li>
+    <li><b>Si la aguja marca grave</b>, tensa la cuerda; si marca aguda, aflójala.</li>
+    <li><b>Toca la cuerda al aire</b>, con arco o pizzicato, en un lugar silencioso.</li>
+    <li><b>Calibración</b>: 440 Hz es lo estándar; algunas orquestas usan 442 Hz. Pregúntale a tu profesor.</li>
+  </ul>
+</details>
+</div>
+
+<script>
+{
+const NAMES=['Do','Do♯','Re','Re♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'];
+const STR=[{n:'Sol',l:'G3',o:-14,ord:'4ª',w:5},{n:'Re',l:'D4',o:-7,ord:'3ª',w:4},{n:'La',l:'A4',o:0,ord:'2ª',w:3},{n:'Mi',l:'E5',o:7,ord:'1ª',w:2}];
+const $=id=>document.getElementById(id);
+const num=(x,d)=>x.toFixed(d).replace('.',',');
+let A4=440;
+try{const v=+localStorage.getItem('afinador-a4');if(v>=430&&v<=450)A4=v}catch(e){}
+const fq=s=>A4*Math.pow(2,s.o/12);
+let ctx=null;
+function ac(){if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();return ctx}
+function msg(t,warn){const m=$('msg');m.textContent=t||'';m.classList.toggle('warn',!!warn)}
+
+/* dial */
+const P=(deg,R)=>{const a=deg*Math.PI/180;return[(150+R*Math.sin(a)).toFixed(1),(160-R*Math.cos(a)).toFixed(1)]};
+const tk=[];
+for(let c=-50;c<=50;c+=5){const big=c%10===0,[x1,y1]=P(c*1.2,128),[x2,y2]=P(c*1.2,big?110:119);tk.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${big?2.5:1.2}"/>`)}
+$('ticks').innerHTML=tk.join('');
+{const[a,b]=P(-6,138),[c,d]=P(6,138);$('zone').setAttribute('d',`M${a} ${b}A138 138 0 0 1 ${c} ${d}`)}
+
+/* strings */
+function renderStrings(){
+  $('board').innerHTML=STR.map((s,i)=>`<button class="str" id="s${i}" data-i="${i}" aria-pressed="false"><span class="lab"><b>${s.n}</b><small>${s.ord} cuerda · ${s.l} · ${num(fq(s),1)} Hz</small></span><span class="play">Escuchar</span><span class="wire" style="height:${s.w}px"></span></button>`).join('');
+  $('a4').textContent=`La = ${A4} Hz`;
+}
+renderStrings();
+
+let tone=null,toneI=-1;
+function stopTone(){
+  if(tone&&ctx){const t=ctx.currentTime,o=tone.o;tone.g.gain.cancelScheduledValues(t);tone.g.gain.setTargetAtTime(0,t,.05);setTimeout(()=>{try{o.stop()}catch(e){}},400)}
+  tone=null;
+  if(toneI>=0){const b=$('s'+toneI);if(b){b.setAttribute('aria-pressed','false');b.querySelector('.play').textContent='Escuchar'}}
+  toneI=-1;
+}
+function playTone(i){
+  const c=ac();stopTone();
+  const f0=fq(STR[i]),o=c.createOscillator(),lp=c.createBiquadFilter(),g=c.createGain();
+  o.type='sawtooth';o.frequency.value=f0;lp.type='lowpass';lp.frequency.value=f0*4;lp.Q.value=.7;g.gain.value=0;
+  o.connect(lp);lp.connect(g);g.connect(c.destination);o.start();g.gain.setTargetAtTime(.16,c.currentTime,.04);
+  tone={o,g};toneI=i;const b=$('s'+i);b.setAttribute('aria-pressed','true');b.querySelector('.play').textContent='Detener';
+}
+$('board').addEventListener('click',e=>{
+  const b=e.target.closest('.str');if(!b)return;const i=+b.dataset.i;
+  if(toneI===i){stopTone();return}
+  try{playTone(i)}catch(err){msg('Este navegador no pudo reproducir el tono.',true)}
+});
+
+function setA4(v){A4=Math.max(430,Math.min(450,v));stopTone();renderStrings();try{localStorage.setItem('afinador-a4',A4)}catch(e){}}
+$('aminus').onclick=()=>setA4(A4-1);
+$('aplus').onclick=()=>setA4(A4+1);
+
+/* pitch detection (normalised autocorrelation, McLeod style) */
+function detect(b,sr){
+  const n=b.length;let rms=0;for(let i=0;i<n;i++)rms+=b[i]*b[i];
+  if(Math.sqrt(rms/n)<.008)return -1;
+  const maxL=Math.min(Math.floor(sr/165),n>>1),W=n-maxL-2,ns=new Float32Array(maxL+2);
+  for(let t=1;t<=maxL+1;t++){let a=0,m=0;for(let i=0;i<W;i++){const x=b[i],y=b[i+t];a+=x*y;m+=x*x+y*y}ns[t]=m>0?2*a/m:0}
+  let t=1;while(t<=maxL&&ns[t]>0)t++;
+  const peaks=[];let best=-1,bv=-1;
+  for(;t<=maxL;t++){if(ns[t]>0){if(ns[t]>bv){bv=ns[t];best=t}}else if(best>0){peaks.push([best,bv]);best=-1;bv=-1}}
+  if(best>0&&best<maxL)peaks.push([best,bv]);
+  if(!peaks.length)return -1;
+  const mx=Math.max(...peaks.map(p=>p[1]));if(mx<.6)return -1;
+  let T=peaks.find(p=>p[1]>=.88*mx)[0];
+  const y0=ns[T-1],y1=ns[T],y2=ns[T+1],den=y0-2*y1+y2;if(den)T+=.5*(y0-y2)/den;
+  const f=sr/T;return f>165&&f<1400?f:-1;
+}
+const median=a=>{const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
+
+/* display */
+function show(f){
+  const d=$('dial');
+  STR.forEach((s,i)=>$('s'+i).classList.remove('near'));
+  if(!f){d.classList.add('idle');d.classList.remove('ok');$('note').textContent='—';$('meta').textContent='Toca una cuerda al aire';$('hint').textContent='';$('nd').style.transform='rotate(0deg)';return}
+  d.classList.remove('idle');
+  const m=69+12*Math.log2(f/A4);
+  let si=0;STR.forEach((s,i)=>{if(Math.abs(m-69-s.o)<Math.abs(m-69-STR[si].o))si=i});
+  const dc=(m-69-STR[si].o)*100;
+  let name,oct,c,hint;
+  if(Math.abs(dc)<=150){
+    const s=STR[si];name=s.n;oct=s.l.slice(1);c=dc;$('s'+si).classList.add('near');
+    const a=Math.abs(c);
+    if(a<=5)hint=`¡Cuerda de ${s.n} afinada!`;
+    else if(c<0)hint=a>25?`Muy grave: tensa la cuerda con la clavija`:`Un poco grave: tensa con el afinador fino`;
+    else hint=a>25?`Muy aguda: afloja la cuerda con la clavija`:`Un poco aguda: afloja con el afinador fino`;
+  }else{
+    const r=Math.round(m);name=NAMES[(r%12+12)%12];oct=Math.floor(r/12)-1;c=(m-r)*100;
+    hint=`No es una cuerda al aire; la más cercana es ${STR[si].n}`;
+  }
+  const ok=Math.abs(c)<=5;d.classList.toggle('ok',ok);
+  $('note').innerHTML='';$('note').append(name);const sp=document.createElement('sup');sp.textContent=oct;$('note').append(sp);
+  $('meta').textContent=`${c>=0?'+':'−'}${Math.abs(c).toFixed(0)} cents · ${num(f,1)} Hz`;
+  $('hint').textContent=hint;
+  $('nd').style.transform=`rotate(${(Math.max(-50,Math.min(50,c))*1.2).toFixed(1)}deg)`;
+}
+
+/* live microphone */
+let live=null;
+function blocked(err){
+  const alt=' Mientras tanto usa «Grabar una nota» o el tono de referencia.';
+  if(!window.isSecureContext)msg('Este navegador no permite el micrófono en un archivo abierto desde el teléfono. El modo en vivo necesita abrirse desde una página web con https.'+alt,true);
+  else if(err&&err.name==='NotAllowedError'&&window.top===window)msg('El permiso del micrófono fue negado. Actívalo en la configuración del sitio del navegador (candado junto a la dirección) y recarga.'+alt,true);
+  else if(err&&err.name==='NotFoundError')msg('No se encontró ningún micrófono en este dispositivo.'+alt,true);
+  else msg('Aquí dentro de Claude el micrófono en vivo está bloqueado.'+alt,true);
+}
+function stopLive(){
+  if(!live)return;cancelAnimationFrame(live.raf);live.st.getTracks().forEach(t=>t.stop());live=null;
+  $('live').setAttribute('aria-pressed','false');$('liveTxt').textContent='Micrófono en vivo';show(0);msg('');
+}
+function loop(t){
+  if(!live)return;live.raf=requestAnimationFrame(loop);
+  if(t-live.last<60)return;live.last=t;
+  live.an.getFloatTimeDomainData(live.buf);
+  const f=detect(live.buf,ctx.sampleRate);
+  if(f>0){live.h.push(f);if(live.h.length>5)live.h.shift();live.q=0;show(median(live.h))}
+  else if(++live.q>12){live.h=[];show(0)}
+}
+$('live').onclick=async()=>{
+  if(live){stopLive();return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){blocked();return}
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const c=ac(),src=c.createMediaStreamSource(st),an=c.createAnalyser();an.fftSize=4096;src.connect(an);
+    stopTone();
+    live={st,an,buf:new Float32Array(4096),h:[],q:0,last:0,raf:0};
+    $('live').setAttribute('aria-pressed','true');$('liveTxt').textContent='Detener micrófono';
+    msg('Escuchando… toca una cuerda al aire.');
+    live.raf=requestAnimationFrame(loop);
+  }catch(e){blocked(e)}
+};
+
+/* recorded note */
+$('rec').addEventListener('change',async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  stopLive();msg('Analizando la grabación…');
+  try{
+    const c=ac(),ab=await file.arrayBuffer();
+    const au=await new Promise((res,rej)=>{const p=c.decodeAudioData(ab,res,rej);if(p&&p.catch)p.catch(rej)});
+    const d=au.getChannelData(0),N=4096,fs=[];
+    for(let i=Math.floor(au.sampleRate*.15);i+N<d.length&&fs.length<240;i+=N/2){const f=detect(d.subarray(i,i+N),au.sampleRate);if(f>0)fs.push(f)}
+    if(fs.length<3){show(0);msg('No encontré una nota clara. Graba cerca del violín, 2–3 segundos de una sola cuerda al aire.',true);return}
+    show(median(fs));
+    msg('Este es el resultado de tu grabación. Ajusta la cuerda y vuelve a grabar para comprobar.');
+  }catch(err){show(0);msg('No pude leer ese audio. Prueba grabar con otra app o en otro formato (m4a, mp3 o wav).',true)}
+});
+}
+</script>
+</body>
+</html>
